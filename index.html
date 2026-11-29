@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Custo de Viagem</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* Faixa de placa no topo; formulário à esquerda, resultado + mapa à direita; uma coluna no celular */
+:root{
+  --bg:#f3f5f2; --panel:#ffffff; --fg:#17211b; --muted:#5d6b62; --line:#d8ded9;
+  --road:#0b6b3a; --road-ink:#ffffff; --toll:#1f5fae; --amber:#d98a00; --fuel:#c2410c;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#101512; --panel:#18201b; --fg:#e7ece8; --muted:#9aa89f; --line:#2b362f;
+  --road:#1f8a52; --toll:#5b9bea; --amber:#f0a91e; --fuel:#f97341; color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.45;padding:0 max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header.sign{background:var(--road);color:var(--road-ink);border-radius:0 0 10px 10px;padding:14px 20px;margin-bottom:20px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 20px;outline:2px solid var(--road-ink);outline-offset:-7px}
+header.sign h1{font-family:var(--display);font-weight:700;font-size:clamp(26px,4vw,36px);margin:0;letter-spacing:.02em}
+header.sign p{margin:0;font-size:14px;opacity:.9}
+.grid{display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+h2{font-family:var(--display);font-weight:600;font-size:20px;margin:0 0 12px;letter-spacing:.02em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h2 .km{font-size:12px;font-weight:700;background:var(--road);color:var(--road-ink);border-radius:3px;padding:1px 6px}
+h3{font-family:var(--display);font-weight:600;font-size:16px;margin:14px 0 6px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+label{display:block;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+.field{display:flex;flex-direction:column;min-width:0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stack{display:flex;flex-direction:column;gap:10px}
+input,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0}
+select[size]{padding:4px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--toll);outline-offset:1px}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--fg);text-transform:none;letter-spacing:0;font-weight:500;margin:0}
+.check input{width:auto}
+button{font:inherit;font-weight:600;cursor:pointer;border-radius:6px;padding:9px 14px;border:1px solid var(--road);background:var(--road);color:var(--road-ink)}
+button.ghost{background:transparent;color:var(--fg);border-color:var(--line)}
+button:disabled{opacity:.55;cursor:progress}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg)}
+.chip.on{background:var(--road);border-color:var(--road);color:var(--road-ink)}
+.status{font-size:13px;color:var(--muted);min-height:1em}
+.status.err{color:var(--fuel)}
+.status.ok{color:var(--road)}
+.note{font-size:13px;color:var(--muted);margin-top:8px}
+.badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:3px;background:var(--amber);color:#1b1300}
+.carbox{border:1px dashed var(--line);border-radius:6px;padding:10px;font-size:14px}
+.carbox b{font-family:var(--display);font-size:18px}
+.routes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:620px){.routes{grid-template-columns:minmax(0,1fr)}}
+.route{border:1px solid var(--line);border-radius:8px;padding:14px;border-top:5px solid var(--c);min-width:0}
+.route .name{font-family:var(--display);font-weight:700;font-size:19px;line-height:1.15}
+.route .via{font-size:13px;color:var(--muted);margin-bottom:10px}
+.total{font-family:var(--display);font-weight:700;font-size:38px;line-height:1;font-variant-numeric:tabular-nums}
+.pp{font-size:13px;color:var(--muted);margin-top:2px}
+dl.kv{display:grid;grid-template-columns:auto auto;gap:4px 12px;margin:12px 0 0;font-size:14px}
+dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.diff{margin-top:12px;padding:10px 12px;border-radius:6px;background:var(--bg);font-size:14px}
+#map{height:520px;border-radius:8px;border:1px solid var(--line);background:var(--bg)}
+@media (max-width:620px){#map{height:400px}}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;margin-top:10px;align-items:center}
+.sw{display:inline-block;width:22px;height:0;border-top:4px solid var(--c);vertical-align:middle;margin-right:5px}
+.sw.dash{border-top-style:dashed}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--c);vertical-align:middle;margin-right:5px}
+.sq{display:inline-block;width:12px;height:12px;background:var(--toll);vertical-align:middle;margin-right:5px;border-radius:2px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tollIcon{background:var(--toll);color:#fff;border:2px solid #fff;border-radius:4px;font:700 12px/16px var(--display);text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.abIcon{background:var(--fg);color:var(--panel);border:3px solid var(--panel);border-radius:50%;font:700 14px/20px var(--display);text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+td input{width:84px;padding:4px 6px;text-align:right}
+.tablewrap{overflow-x:auto}
+.spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.spec div{border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.spec b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.spec span{font-family:var(--display);font-size:18px;font-weight:600}
+ul.list{margin:0;padding-left:18px} ul.list li{margin:4px 0;max-width:75ch}
+.links{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:10px}
+.links a{font-size:13px;font-weight:600;color:var(--toll)}
+.warn{color:var(--fuel);font-weight:600}
+footer{font-size:12px;color:var(--muted);margin-top:18px;max-width:95ch}
+.leaflet-popup-content{font-family:var(--body);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="sign">
+  <h1>Custo de Viagem</h1>
+  <p>Carro, rota, pedágios e combustível em uma conta só</p>
+</header>
+
+<div class="grid">
+<div class="col">
+  <section class="card">
+    <h2><span class="km">1</span> Seu carro <span class="note" style="margin:0;font-family:var(--body);font-size:12px">tabela FIPE</span></h2>
+    <div class="stack">
+      <div class="field"><label for="marca">Marca</label><select id="marca"><option value="">Carregando marcas…</option></select></div>
+      <div class="field"><label for="buscaModelo">Modelo</label><input id="buscaModelo" placeholder="filtrar, ex.: s10 executive" autocomplete="off"></div>
+      <select id="modelo" size="6" aria-label="Lista de modelos"></select>
+      <div class="field"><label for="ano">Ano e combustível</label><select id="ano"><option value="">Escolha o modelo</option></select></div>
+      <div class="status" id="stCarro"></div>
+      <div class="carbox" id="carBox" hidden></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><span class="km">2</span> Viagem</h2>
+    <div class="stack">
+      <div class="field"><label for="origem">Saindo de</label><input id="origem" value="São Paulo, SP"></div>
+      <div class="field"><label for="destino">Indo para</label><input id="destino" value="Curitiba, PR"></div>
+      <label class="check"><input type="checkbox" id="idaVolta" checked> Ida e volta</label>
+      <button id="btnRota">Traçar rotas</button>
+      <div class="status" id="stRota"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><span class="km">3</span> Conta</h2>
+    <div class="stack">
+      <div class="row">
+        <div class="field"><label for="combustivel">Combustível</label>
+          <select id="combustivel"><option value="gasolina">Gasolina</option><option value="etanol">Etanol</option><option value="diesel">Diesel</option></select></div>
+        <div class="field"><label for="preco">Preço por litro (R$)</label><input id="preco" inputmode="decimal" value="6,29"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="consumo">Consumo (km/l)</label><input id="consumo" inputmode="decimal" value="12"></div>
+        <div class="field"><label for="tanque">Tanque (L)</label><input id="tanque" inputmode="decimal" value="50"></div>
+      </div>
+      <div><div style="font-size:12px;color:var(--muted)">Usar consumo de:</div><div class="chips" id="chipsConsumo"></div></div>
+      <div class="row">
+        <div class="field"><label for="pessoas">Pessoas</label><input id="pessoas" inputmode="numeric" value="1"></div>
+        <div class="field"><label for="extras">Outros gastos (R$)</label><input id="extras" inputmode="decimal" value="0"></div>
+      </div>
+      <div class="field"><label for="tarifa">Valor estimado por praça de pedágio (R$)</label><input id="tarifa" inputmode="decimal" value="7,00"></div>
+      <label class="check"><input type="checkbox" id="carregado" checked> Carro carregado e ar ligado (−8% no consumo)</label>
+      <div class="note" id="etanolDica" style="margin:0"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Claude <span class="badge">opcional</span></h2>
+    <div class="stack">
+      <div class="note" style="margin:0">Com uma chave da API da Anthropic (console.anthropic.com) o Claude completa a ficha técnica, traz relatos de consumo de donos e estima o preço de cada pedágio. A chave fica salva só neste navegador.</div>
+      <div class="field"><label for="apikey">Chave da API</label><input id="apikey" type="password" placeholder="sk-ant-..." autocomplete="off"></div>
+      <div class="row">
+        <button id="btnFicha" class="ghost" type="button">Ficha e relatos</button>
+        <button id="btnPrecos" class="ghost" type="button">Preço dos pedágios</button>
+      </div>
+      <div class="status" id="stClaude"></div>
+    </div>
+  </section>
+</div>
+
+<div class="col">
+  <section class="card">
+    <h2>Quanto vai custar</h2>
+    <div class="routes" id="routes"><div class="note">Clique em <b>Traçar rotas</b> para calcular.</div></div>
+    <div class="diff" id="diff" hidden></div>
+  </section>
+
+  <section class="card">
+    <h2>Mapa da rota</h2>
+    <div class="tabs" id="mapTabs"></div>
+    <div id="map"></div>
+    <div class="legend">
+      <span><span class="sw" style="--c:var(--road)"></span>Com pedágio</span>
+      <span><span class="sw dash" style="--c:var(--amber)"></span>Sem pedágio</span>
+      <span><span class="sq"></span>Praça de pedágio</span>
+      <span><span class="dot" style="--c:var(--fuel)"></span>Posto sugerido</span>
+      <span><span class="dot" style="--c:var(--fuel);opacity:.45;width:8px;height:8px"></span>Outros postos</span>
+    </div>
+    <div class="links" id="links"></div>
+    <details style="margin-top:12px"><summary style="cursor:pointer;font-size:13px;font-weight:600">Usar Google Maps no mapa</summary>
+      <div class="stack" style="margin-top:8px">
+        <div class="note" style="margin:0">Precisa de uma chave da API do Google Maps (console.cloud.google.com, ative a "Maps JavaScript API"). O Google exige conta de faturamento, mas dá uma cota mensal grátis. A chave fica salva só neste navegador.</div>
+        <div class="row"><input id="gkey" type="password" placeholder="AIza..." autocomplete="off" aria-label="Chave do Google Maps"><button id="btnGoogle" type="button" class="ghost">Usar Google</button></div>
+        <div class="status" id="stGoogle"></div>
+      </div>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>Pedágios e paradas</h2>
+    <div id="paradas"><div class="note">Aparece depois de traçar as rotas.</div></div>
+  </section>
+
+  <section class="card" id="fichaCard" hidden>
+    <h2>Ficha técnica</h2>
+    <div id="ficha"></div>
+  </section>
+
+  <section class="card">
+    <h2>Dicas para a viagem</h2>
+    <ul class="list" id="dicas">
+      <li>Na semana do Natal as saídas das capitais lotam entre os dias 22 e 24. Sair de madrugada costuma poupar horas.</li>
+      <li>Calibre os pneus com a pressão de carro carregado, indicada na coluna da porta ou no manual.</li>
+      <li>Use tag de pedágio ou separe dinheiro trocado: as filas de pagamento manual crescem nos feriados.</li>
+      <li>Abasteça antes de trechos longos sem postos; a tabela de paradas avisa onde eles estão.</li>
+      <li>Na volta, os dias 26 e 27 e o domingo depois do Ano-Novo costumam ser os mais cheios.</li>
+    </ul>
+  </section>
+</div>
+</div>
+
+<footer>Dados: tabela FIPE (parallelum.com.br), rotas Valhalla e cidades Open-Meteo e OpenStreetMap, pedágios (Valhalla) e postos (Photon) do OpenStreetMap, mapa Esri e OpenStreetMap. O consumo sem o Claude é uma estimativa pelo motor do carro. Tarifas oficiais embutidas: Motiva Pantanal (BR-163/MS, tabela 2026). Nas demais praças o valor é estimado: confira e edite na tabela. Serviços públicos e gratuitos podem ficar lentos em horários de pico.</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const brl=v=>(+v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const n1=v=>(+v||0).toLocaleString("pt-BR",{maximumFractionDigits:1});
+const n0=v=>Math.round(+v||0).toLocaleString("pt-BR");
+const dec=s=>{s=String(s??"").trim();if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");const v=parseFloat(s);return isFinite(v)?v:0;};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hrs=h=>{h=+h||0;const H=Math.floor(h),M=Math.round((h-H)*60);return H+"h"+(M?String(M).padStart(2,"0"):"");};
+const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9.]+/g," ").trim();
+const store={get(k){try{return localStorage.getItem("cv_"+k);}catch(_){return null;}},set(k,v){try{localStorage.setItem("cv_"+k,v);}catch(_){}}};
+
+async function getJSON(url,opt={},ms=45000){
+  const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);
+  try{const r=await fetch(url,{...opt,signal:c.signal});if(!r.ok){const e=new Error("HTTP "+r.status);e.status=r.status;throw e;}return await r.json();}
+  finally{clearTimeout(t);}
+}
+function hav(a,b){const R=6371,t=Math.PI/180,dLa=(b[0]-a[0])*t,dLo=(b[1]-a[1])*t;const x=Math.sin(dLa/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(x));}
+
+/* ================= CARRO (FIPE) ================= */
+const FIPE="https://parallelum.com.br/fipe/api/v1/carros";
+let modelos=[], car=null, consumoFonte="estimado";
+async function loadMarcas(){
+  try{const m=await getJSON(FIPE+"/marcas");
+    const RENOMEAR={"GM - Chevrolet":"Chevrolet (GM)","VW - VolksWagen":"Volkswagen (VW)","Caoa Chery/Chery":"Chery (Caoa Chery)","Mercedes-Benz":"Mercedes-Benz"};
+    const bonito=n=>RENOMEAR[n]||(n===n.toUpperCase()&&n.replace(/\s/g,"").length>4?n.toLowerCase().replace(/(^|[\s-])\S/g,c=>c.toUpperCase()):n);
+    const lista=m.map(x=>({c:x.codigo,n:bonito(x.nome)})).sort((a,b)=>a.n.localeCompare(b.n,"pt-BR"));
+    const POP=["Chevrolet (GM)","Fiat","Volkswagen (VW)","Ford","Toyota","Hyundai","Honda","Renault","Jeep","Nissan","Mitsubishi","Peugeot","Citroën","BYD"];
+    const pop=POP.map(n=>lista.find(x=>x.n===n)).filter(Boolean);
+    const opt=x=>`<option value="${esc(x.c)}">${esc(x.n)}</option>`;
+    const s=$("marca");s.innerHTML='<option value="">Escolha a marca</option><optgroup label="Mais comuns">'+pop.map(opt).join("")+'</optgroup><optgroup label="Todas as marcas (A–Z)">'+lista.map(opt).join("")+'</optgroup>';
+    const last=store.get("marca");if(last&&m.some(x=>x.codigo===last)){s.value=last;loadModelos();}
+  }catch(e){$("marca").innerHTML='<option value="">Não carregou</option>';status("stCarro","Não consegui acessar a tabela FIPE. Verifique a internet e recarregue a página. Você ainda pode digitar o consumo à mão.",true);}
+}
+async function loadModelos(){
+  const b=$("marca").value;store.set("marca",b);modelos=[];$("modelo").innerHTML="";$("ano").innerHTML='<option value="">Escolha o modelo</option>';
+  if(!b)return;status("stCarro","Carregando modelos…");
+  try{const r=await getJSON(`${FIPE}/marcas/${b}/modelos`);modelos=r.modelos||[];status("stCarro",modelos.length+" modelos. Filtre pelo nome e clique no seu.");filtraModelos();}
+  catch(e){status("stCarro",fipeErr(e),true);}
+}
+function filtraModelos(){
+  const q=norm($("buscaModelo").value).split(" ").filter(Boolean);
+  const list=modelos.filter(m=>{const n=norm(m.nome),toks=n.split(" ").map(t=>t.replace(/\.+$/,""));return q.map(w=>w.replace(/\.+$/,"")).every(w=>n.includes(w)||toks.some(t=>t.length>=3&&(t.startsWith(w)||w.startsWith(t))));}).slice(0,400);
+  $("modelo").innerHTML=list.map(m=>`<option value="${esc(m.codigo)}">${esc(m.nome)}</option>`).join("")||'';
+  if(modelos.length&&!list.length)status("stCarro","Nenhum modelo com esse nome. Tente menos palavras, ex.: só \"s10\".");
+}
+async function loadAnos(){
+  const b=$("marca").value,m=$("modelo").value;if(!m)return;
+  $("ano").innerHTML='<option value="">Carregando…</option>';
+  try{const a=await getJSON(`${FIPE}/marcas/${b}/modelos/${m}/anos`);
+    $("ano").innerHTML='<option value="">Escolha o ano</option>'+a.map(x=>`<option value="${esc(x.codigo)}">${esc(x.nome.replace(/^32000/,"0 km"))}</option>`).join("");
+    status("stCarro","Agora escolha o ano.");
+  }catch(e){status("stCarro",fipeErr(e),true);}
+}
+async function loadVeiculo(){
+  const b=$("marca").value,m=$("modelo").value,a=$("ano").value;if(!a)return;
+  status("stCarro","Buscando dados do veículo…");
+  try{const v=await getJSON(`${FIPE}/marcas/${b}/modelos/${m}/anos/${a}`);
+    const comb=/diesel/i.test(v.Combustivel)?"diesel":/(álcool|alcool|etanol)/i.test(v.Combustivel)?"etanol":"gasolina";
+    const flex=/flex|f\.?power|total ?flex|tflex/i.test(v.Modelo)||(/gasolina/i.test(v.Combustivel)&&+v.AnoModelo>=2008);
+    const est=estimaConsumo(v.Modelo,comb,+v.AnoModelo,flex);
+    car={nome:v.Marca+" "+v.Modelo,ano:v.AnoModelo>30000?"0 km":v.AnoModelo,fipe:v.Valor,codigo:v.CodigoFipe,ref:v.MesReferencia,combustivelFipe:v.Combustivel,flex,tanque:est.tanque,cons:{estimado:est.cons},claude:null};
+    $("combustivel").value=comb;$("tanque").value=n0(est.tanque);consumoFonte="estimado";
+    renderCar();renderChips(true);calc();status("stCarro","Carro carregado.",false,true);
+  }catch(e){status("stCarro",fipeErr(e),true);}
+}
+function fipeErr(e){return e.status===429?"A tabela FIPE limita consultas por dia. Tente mais tarde ou digite o consumo à mão.":"Falha ao consultar a FIPE. Tente de novo.";}
+
+/* Estimativa de consumo pela cilindrada, tipo e combustível */
+function estimaConsumo(modelo,comb,ano,flex){
+  const t=norm(modelo);
+  const m=t.match(/(?:^|\s)(\d\.\d)(?:\s|$|[a-z])/);const cc=m?parseFloat(m[1]):null;
+  const pick=/(pick|p up|p-up|cab|cd |cs |ranger|hilux|s10|amarok|l200|frontier|toro|strada|saveiro|montana|ram |f-250|f250|d-20|d20|silverado|triton)/.test(t+" ");
+  const suv=/(suv|blazer|trailblazer|sw4|pajero|tucson|sportage|compass|renegade|creta|kicks|tracker|hr-v|hrv|ecosport|duster|t-cross|tcross|rav4|tiguan|outlander|grand)/.test(t);
+  const x4=/4x4|awd|4wd/.test(t), turbo=/turbo|tsi|tdi|tfsi|tb |thp|ecoboost|gti/.test(t+" ");
+  const c=cc||(pick?2.8:suv?2.0:1.4);
+  let gEst; // gasolina estrada
+  if(comb==="diesel"){gEst=c<=1.6?17:c<=2.2?13.5:c<=2.8?11:c<=3.2?10.5:9;}
+  else{gEst=c<=1.0?15:c<=1.3?14:c<=1.6?13:c<=2.0?11.5:c<=2.5?10:c<=3.0?9:c<=4.0?7.5:6.5; if(turbo&&c<=1.5)gEst+=0.5;}
+  let f=1; if(comb!=="diesel"){if(pick)f*=0.88; if(suv)f*=0.9;} if(x4)f*=0.96; if(ano&&ano<2000)f*=0.9; else if(ano&&ano<2010)f*=0.95;
+  gEst=Math.round(gEst*f*10)/10;
+  const cons={};
+  if(comb==="diesel")cons.diesel={estrada:gEst,cidade:Math.round(gEst*0.78*10)/10};
+  else{ if(comb==="gasolina"||flex)cons.gasolina={estrada:gEst,cidade:Math.round(gEst*0.82*10)/10};
+        if(comb==="etanol"||flex){const e=Math.round(gEst*0.7*10)/10;cons.etanol={estrada:e,cidade:Math.round(e*0.82*10)/10};} }
+  const tanque=pick?(c>=2.4?76:55):suv?(c>=2.4?70:55):c<=1.0?47:50;
+  return {cons,tanque};
+}
+function renderCar(){
+  const b=$("carBox");if(!car){b.hidden=true;return;}b.hidden=false;
+  b.innerHTML=`<b>${esc(car.nome)}</b><br>Ano ${esc(car.ano)} · ${esc(car.combustivelFipe)}${car.flex?" (flex)":""}<br>FIPE ${esc(car.fipe)} <span style="color:var(--muted)">(${esc(car.ref)}, código ${esc(car.codigo)})</span>`
+   +`<div class="note">Consumo estimado pelo motor. Ajuste o campo de consumo se você souber o seu, ou use o Claude para relatos de donos.</div>`;
+}
+function consumoOpcoes(){
+  const f=$("combustivel").value,o=[];if(!car)return o;
+  const cl=car.claude;
+  if(cl?.donos?.[f]?.estrada)o.push({k:"donos",t:"Donos (estrada): "+n1(cl.donos[f].estrada),v:cl.donos[f].estrada});
+  if(cl?.inmetro?.[f]?.estrada)o.push({k:"inmetro",t:"Inmetro (estrada): "+n1(cl.inmetro[f].estrada),v:cl.inmetro[f].estrada});
+  const e=car.cons.estimado?.[f];if(e?.estrada)o.push({k:"estimado",t:"Estimativa (estrada): "+n1(e.estrada),v:e.estrada});
+  if(e?.cidade)o.push({k:"cidade",t:"Estimativa (cidade): "+n1(e.cidade),v:e.cidade});
+  return o;
+}
+function renderChips(apply){
+  const box=$("chipsConsumo");box.textContent="";const ops=consumoOpcoes();
+  if(!ops.length){box.innerHTML='<span class="note" style="margin:0">Escolha o carro ou digite o consumo.</span>';return;}
+  if(consumoFonte!=="manual"&&!ops.some(o=>o.k===consumoFonte))consumoFonte=ops[0].k;
+  ops.forEach(o=>{const b=document.createElement("button");b.type="button";b.className="chip"+(o.k===consumoFonte?" on":"");b.textContent=o.t;
+    b.onclick=()=>{consumoFonte=o.k;$("consumo").value=n1(o.v);renderChips();calc();};box.append(b);});
+  if(apply&&consumoFonte!=="manual"){const o=ops.find(o=>o.k===consumoFonte);if(o)$("consumo").value=n1(o.v);}
+}
+
+/* ================= ROTAS ================= */
+let rotas=[], origem=null, destino=null;
+const UFS={AC:"Acre",AL:"Alagoas",AP:"Amapá",AM:"Amazonas",BA:"Bahia",CE:"Ceará",DF:"Distrito Federal",ES:"Espírito Santo",GO:"Goiás",MA:"Maranhão",MT:"Mato Grosso",MS:"Mato Grosso do Sul",MG:"Minas Gerais",PA:"Pará",PB:"Paraíba",PR:"Paraná",PE:"Pernambuco",PI:"Piauí",RJ:"Rio de Janeiro",RN:"Rio Grande do Norte",RS:"Rio Grande do Sul",RO:"Rondônia",RR:"Roraima",SC:"Santa Catarina",SP:"São Paulo",SE:"Sergipe",TO:"Tocantins"};
+function separaUF(q){
+  const m=q.trim().match(/^(.*?)[\s,\-\/]+([A-Za-z]{2})$/);
+  if(m&&UFS[m[2].toUpperCase()])return {cidade:m[1].trim(),estado:UFS[m[2].toUpperCase()]};
+  const p=q.split(",");if(p.length>1){const e=p.slice(1).join(",").trim();const hit=Object.values(UFS).find(n=>norm(n)===norm(e));if(hit)return {cidade:p[0].trim(),estado:hit};}
+  return {cidade:q.trim(),estado:null};
+}
+async function geocode(q){
+  const {cidade,estado}=separaUF(q);
+  // 1) Open-Meteo (cidades do Brasil, sem chave)
+  try{const r=await getJSON("https://geocoding-api.open-meteo.com/v1/search?count=100&language=pt&countryCode=BR&name="+encodeURIComponent(cidade),{},20000);
+    let c=(r.results||[]);if(estado)c=c.filter(x=>norm(x.admin1)===norm(estado));
+    const peso=x=>(norm(x.name)===norm(cidade)?1e9:0)+(/^PPL(A|C)/.test(x.feature_code||"")?1e8:0)+(x.population||0);
+    c.sort((a,b)=>peso(b)-peso(a));
+    if(c[0])return {nome:q,lat:c[0].latitude,lon:c[0].longitude,full:`${c[0].name}, ${c[0].admin1||""}`};
+  }catch(_){}
+  // 2) Photon
+  try{const r=await getJSON("https://photon.komoot.io/api/?limit=1&bbox=-74.5,-34.2,-28.6,5.6&q="+encodeURIComponent(estado?cidade+", "+estado:q),{},15000);
+    const f=r.features?.[0];if(f){const p=f.properties||{};return {nome:q,lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],full:[p.name,p.state].filter(Boolean).join(", ")};}}catch(_){}
+  // 3) Nominatim
+  let r=[];try{r=await getJSON("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&accept-language=pt-BR&q="+encodeURIComponent(estado?cidade+", "+estado:q),{},15000);}catch(_){}
+  if(!r.length)throw {msg:`Não encontrei "${q}". Escreva cidade e estado, ex.: Curitiba, PR.`};
+  return {nome:q,lat:+r[0].lat,lon:+r[0].lon,full:r[0].display_name};
+}
+function decode6(str){let i=0,lat=0,lon=0,out=[];while(i<str.length){for(const k of [0,1]){let b,s=0,r=0;do{b=str.charCodeAt(i++)-63;r|=(b&31)<<s;s+=5;}while(b>=32);const d=(r&1)?~(r>>1):(r>>1);if(k===0)lat+=d;else lon+=d;}out.push([lat/1e6,lon/1e6]);}return out;}
+async function valhalla(a,b,semPedagio){
+  const body={locations:[{lat:a.lat,lon:a.lon},{lat:b.lat,lon:b.lon}],costing:"auto",units:"kilometers",directions_type:"maneuvers",language:"pt-BR",
+    costing_options:{auto:semPedagio?{exclude_tolls:true}:{}}};
+  const r=await getJSON("https://valhalla1.openstreetmap.de/route?json="+encodeURIComponent(JSON.stringify(body)),{},60000);
+  const t=r.trip;let coords=[];const rod={};
+  t.legs.forEach(l=>{coords=coords.concat(decode6(l.shape));(l.maneuvers||[]).forEach(m=>(m.street_names||[]).forEach(s=>{if(/^(BR|SP|PR|SC|RS|MG|RJ|GO|MS|MT|BA|ES|PE|CE|PB|RN|AL|SE|PI|MA|TO|PA|AM|RO|AC|RR|AP|DF)-\d+/i.test(s)){const k=s.match(/^[A-Z]{2}-\d+/i)[0].toUpperCase();rod[k]=(rod[k]||0)+(m.length||0);}}));});
+  const cum=[0];for(let i=1;i<coords.length;i++)cum.push(cum[i-1]+hav(coords[i-1],coords[i]));
+  const rodovias=Object.entries(rod).sort((x,y)=>y[1]-x[1]).slice(0,4).map(x=>x[0]);
+  return {shapes:t.legs.map(l=>l.shape),tipo:semPedagio?"sem_pedagio":"com_pedagio",km:t.summary.length,h:t.summary.time/3600,hasToll:!!t.summary.has_toll,coords,cum,rodovias,tolls:[],fuels:[]};
+}
+function simplify(coords,cum,stepKm){const out=[];let next=0;coords.forEach((c,i)=>{if(cum[i]>=next||i===coords.length-1){out.push(c);next=cum[i]+stepKm;}});return out;}
+function nearest(route,lat,lon){let best=1e9,bi=0;const c=route.coords,st=Math.max(1,Math.floor(c.length/3000));
+  for(let i=0;i<c.length;i+=st){const d=(c[i][0]-lat)**2+(c[i][1]-lon)**2;if(d<best){best=d;bi=i;}}
+  const lo=Math.max(0,bi-st),hi=Math.min(c.length-1,bi+st);for(let i=lo;i<=hi;i++){const d=(c[i][0]-lat)**2+(c[i][1]-lon)**2;if(d<best){best=d;bi=i;}}
+  return {km:route.cum[bi],dist:hav(c[bi],[lat,lon])};}
+/* Tarifas oficiais conhecidas (carro de passeio). Fonte indicada em cada grupo. */
+const TARIFAS=[
+  // Motiva Pantanal, BR-163/MS. Coordenadas: rodovias.motiva.com.br/bin/tollMap ; valores: 2026_tabela_duf_pantanal.pdf
+  ...[["P01 Mundo Novo",-23.86519,-54.32977,9.20,8.74],["P02 Itaquiraí",-23.16762,-54.19895,12.50,11.88],["P03 Caarapó",-22.47535,-54.86024,12.60,11.97],
+      ["P04 Rio Brilhante",-21.86281,-54.52944,12.70,12.07],["P05 Campo Grande",-20.88282,-54.50459,14.10,13.40],["P06 Jaraguari",-20.04086,-54.41283,10.90,10.36],
+      ["P07 São Gabriel do Oeste",-19.47339,-54.49696,10.70,10.17],["P08 Rio Verde de Mato Grosso",-18.72179,-54.8147,14.00,13.30],["P09 Pedro Gomes",-17.76674,-54.7508,10.30,9.79]]
+    .map(([nome,lat,lon,preco,tag])=>({nome,lat,lon,preco,tag,op:"Motiva Pantanal",rod:"BR-163/MS",fonte:"Tabela oficial Motiva Pantanal 2026"}))
+];
+function tarifaOficial(lat,lon){let best=null,bd=3;TARIFAS.forEach(t=>{const d=hav([lat,lon],[t.lat,t.lon]);if(d<bd){bd=d;best=t;}});return best;}
+/* Pedágios: o Valhalla percorre a própria rota e informa os nós de pedágio (OpenStreetMap) */
+async function pedagiosDaRota(route){
+  const out=[];let base=0;
+  for(const sh of route.shapes){
+    const body={encoded_polyline:sh,shape_format:"polyline6",costing:"auto",shape_match:"edge_walk",
+      filters:{attributes:["edge.names","edge.end_shape_index","node.type"],action:"include"}};
+    const j=await getJSON("https://valhalla1.openstreetmap.de/trace_attributes",{method:"POST",body:JSON.stringify(body)},60000);
+    (j.edges||[]).forEach(e=>{const ty=e.end_node?.type||"";if(!/toll/.test(ty))return;
+      const i=Math.min(route.coords.length-1,base+(e.end_shape_index||0));const c=route.coords[i];
+      const names=(e.names||[]);const rod=names.filter(n=>/^[A-Z]{2}-\d+/.test(n)).join("/");const nome=names.find(n=>!/^[A-Z]{2}-\d+/.test(n))||"";
+      out.push({lat:c[0],lon:c[1],km:route.cum[i],rodovia:rod,via:nome,gantry:ty==="toll_gantry"});});
+    base+=decode6(sh).length;
+  }
+  out.sort((a,b)=>a.km-b.km);
+  const tolls=[];out.forEach(t=>{const l=tolls[tolls.length-1];if(l&&t.km-l.km<2)return;tolls.push(t);});
+  const def=dec($("tarifa").value);
+  tolls.forEach((t,i)=>{const of=tarifaOficial(t.lat,t.lon);
+    if(of){t.preco=of.preco;t.tag=of.tag;t.fonte="oficial";t.fonteNome=of.fonte;t.nome=of.nome;t.op=of.op;t.rodovia=of.rod;}
+    else{t.preco=def;t.fonte="padrao";t.nome=`Praça ${i+1}`+(t.rodovia?` · ${t.rodovia.split("/")[0]}`:"");t.op=t.via||"";}});
+  route.tolls=tolls;
+}
+/* Postos: busca "posto" no Photon (OpenStreetMap) em trechos ao longo da rota */
+async function postosDaRota(route){
+  const n=Math.min(24,Math.max(3,Math.ceil(route.km/50)));const per=route.km/n;const boxes=[];
+  for(let k=0;k<n;k++){let la1=90,la2=-90,lo1=180,lo2=-180;
+    route.coords.forEach((c,i)=>{const d=route.cum[i];if(d>=k*per&&d<=(k+1)*per){la1=Math.min(la1,c[0]);la2=Math.max(la2,c[0]);lo1=Math.min(lo1,c[1]);lo2=Math.max(lo2,c[1]);}});
+    if(la1<=la2)boxes.push([lo1-0.02,la1-0.02,lo2+0.02,la2+0.02].map(v=>v.toFixed(4)).join(","));}
+  const found=[];let falhas=0;
+  for(let i=0;i<boxes.length;i+=3){
+    const res=await Promise.all(boxes.slice(i,i+3).map(bb=>getJSON(`https://photon.komoot.io/api/?q=posto&osm_tag=amenity:fuel&limit=40&bbox=${bb}`,{},12000).catch(()=>{falhas++;return {features:[]};})));
+    if(i===0&&falhas===Math.min(3,boxes.length))throw new Error("photon fora do ar");
+    res.forEach(r=>(r.features||[]).forEach(f=>{const[lon,lat]=f.geometry.coordinates;const p=f.properties||{};
+      const nr=nearest(route,lat,lon);if(nr.dist>0.8)return;
+      found.push({lat,lon,km:nr.km,nome:p.name||"Posto",brand:p.brand||"",cidade:p.city||p.town||p.village||p.county||""});}));
+  }
+  found.sort((a,b)=>a.km-b.km);
+  const f2=[];found.forEach(f=>{if(f2.some(g=>hav([g.lat,g.lon],[f.lat,f.lon])<0.15))return;f2.push(f);});
+  route.fuels=f2;
+  if(falhas&&falhas===boxes.length)throw new Error("photon");
+}
+function sugeridos(route){
+  // um posto a cada ~autonomia/3, e alerta de trechos longos sem posto
+  const kml=kmlEfetivo(),tanque=dec($("tanque").value),aut=kml*tanque||500;
+  const passo=Math.min(150,Math.max(60,aut/3));const out=[];
+  for(let alvo=passo;alvo<route.km-20;alvo+=passo){let best=null;route.fuels.forEach(f=>{if(Math.abs(f.km-alvo)<passo/2&&(!best||Math.abs(f.km-alvo)<Math.abs(best.km-alvo)||(f.brand&&!best.brand&&Math.abs(f.km-alvo)<Math.abs(best.km-alvo)+10)))best=f;});if(best&&!out.includes(best))out.push(best);}
+  const gaps=[];let prev=0;route.fuels.concat([{km:route.km}]).forEach(f=>{if(f.km-prev>120)gaps.push({de:prev,ate:f.km});prev=f.km;});
+  return {out,gaps,aut};
+}
+
+/* ================= CÁLCULO ================= */
+function kmlEfetivo(){return dec($("consumo").value)*($("carregado").checked?0.92:1);}
+function calc(){
+  const preco=dec($("preco").value),kml=kmlEfetivo(),vezes=$("idaVolta").checked?2:1;
+  const pessoas=Math.max(1,Math.round(dec($("pessoas").value))),extras=dec($("extras").value),tanque=dec($("tanque").value);
+  const box=$("routes");
+  // dica etanol
+  const g=car?.claude?.donos?.gasolina?.estrada||car?.cons?.estimado?.gasolina?.estrada,e=car?.claude?.donos?.etanol?.estrada||car?.cons?.estimado?.etanol?.estrada,f=$("combustivel").value;
+  $("etanolDica").textContent=g&&e&&preco?(f==="gasolina"?`Para este carro, o etanol só compensa se custar até ${brl(preco*e/g)} o litro.`:f==="etanol"?`Com etanol a ${brl(preco)}, a gasolina empata em ${brl(preco*g/e)}.`:""):"";
+  if(!rotas.length)return;
+  box.textContent="";
+  const res=rotas.map(r=>{const km=r.km*vezes,litros=kml>0?km/kml:0,comb=litros*preco;
+    const ped=r.tolls.reduce((s,t)=>s+(+t.preco||0),0)*vezes;const aut=tanque*kml;
+    const paradas=aut>0?Math.max(0,Math.ceil(r.km/(aut*0.85))-1):null;
+    return {r,km,litros,comb,ped,total:comb+ped+extras,aut,paradas};});
+  res.forEach(x=>{const sem=x.r.tipo==="sem_pedagio";const el=document.createElement("div");el.className="route";el.style.setProperty("--c",sem?"var(--amber)":"var(--road)");
+    el.innerHTML=`<div class="name">${sem?"Sem pedágio":"Com pedágio"}</div>
+     <div class="via">${x.r.rodovias.length?"Via "+esc(x.r.rodovias.join(", ")):"&nbsp;"}</div>
+     <div class="total">${brl(x.total)}</div>
+     <div class="pp">${pessoas>1?brl(x.total/pessoas)+" por pessoa ("+pessoas+")":(vezes===2?"ida e volta":"só ida")}</div>
+     <dl class="kv"><dt>Distância</dt><dd>${n0(x.km)} km</dd><dt>Tempo por trecho</dt><dd>${hrs(x.r.h)}</dd>
+      <dt>Combustível</dt><dd>${n0(x.litros)} L · ${brl(x.comb)}</dd><dt>Pedágios</dt><dd>${x.r.tolls.length} praças · ${brl(x.ped)}</dd>
+      ${extras?`<dt>Outros gastos</dt><dd>${brl(extras)}</dd>`:""}
+      ${x.paradas!==null?`<dt>Abastecer por trecho</dt><dd>${x.paradas===0?"tanque cheio basta":x.paradas+"×"}</dd>`:""}</dl>
+     ${sem&&x.r.hasToll?'<div class="note warn">Não existe caminho sem nenhum pedágio; esta rota tem o mínimo possível.</div>':""}
+     ${!sem&&!x.r.hasToll?'<div class="note">A rota mais rápida já não passa por pedágio.</div>':""}`;
+    box.append(el);});
+  const a=res.find(x=>x.r.tipo==="com_pedagio"),b=res.find(x=>x.r.tipo==="sem_pedagio"),d=$("diff");
+  if(a&&b){d.hidden=false;const dv=b.total-a.total,dt=(b.r.h-a.r.h)*vezes;
+    d.innerHTML=`Fugir do pedágio ${dv<0?"economiza":"custa"} <b>${brl(Math.abs(dv))}</b>${dv<0?"":" a mais"} e ${dt>=0?"acrescenta":"tira"} <b>${hrs(Math.abs(dt))}</b> de estrada no total. ${Math.abs(dv)<1?"":"A mais barata é a rota <b>"+(dv<0?"sem":"com")+" pedágio</b>."}`+(a.aut>0?` Autonomia estimada: <b>${n0(a.aut)} km</b> por tanque.`:"");}
+}
+
+/* ================= TABELA DE PARADAS ================= */
+function renderParadas(){
+  const box=$("paradas");box.textContent="";
+  rotas.forEach((r,ri)=>{
+    const sem=r.tipo==="sem_pedagio";const h=document.createElement("div");
+    let html=`<h3>${sem?"Sem pedágio":"Com pedágio"}</h3>`;
+    if(r.tolls.length){
+      html+=`<div class="tablewrap"><table><thead><tr><th>Pedágio</th><th class="r">km</th><th class="r">Valor (R$)</th></tr></thead><tbody>`;
+      r.tolls.forEach((t,ti)=>html+=`<tr><td><span class="sq"></span>${esc(t.nome)}${t.op?` <span style="color:var(--muted)">· ${esc(t.op)}</span>`:""}${t.gantry?' <span class="badge" style="background:var(--toll);color:#fff">free flow</span>':""}</td><td class="r">${n0(t.km)}</td><td class="r">${t.fonte==="oficial"?`<span class="badge" style="background:var(--road);color:var(--road-ink)" title="${esc(t.fonteNome)}${t.tag?" · com tag: "+brl(t.tag):""}">oficial</span> `:""}<input data-r="${ri}" data-t="${ti}" value="${n1(t.preco).replace(/^(\d+)$/,"$1,0")}" inputmode="decimal" aria-label="Valor do pedágio ${esc(t.nome)}"></td></tr>`);
+      const nOf=r.tolls.filter(t=>t.fonte==="oficial").length,nPad=r.tolls.filter(t=>t.fonte==="padrao").length,economiaTag=r.tolls.reduce((a,t)=>a+(t.tag?t.preco-t.tag:0),0);
+      html+=`</tbody></table></div><div class="note">${nOf?nOf+" praça(s) com tarifa oficial da concessionária"+(economiaTag?` (com tag você economiza ${brl(economiaTag)} por trecho)`:"")+". ":""}${nPad?nPad+" com valor padrão: troque pelo real ou use o botão Preço dos pedágios. ":""}${r.tolls.some(t=>t.fonte==="claude")?"Algumas estimadas pelo Claude. ":""}Valores por sentido, carro de passeio.</div>`;
+    } else html+=`<p class="note">Nenhuma praça de pedágio no caminho.</p>`;
+    const s=sugeridos(r);
+    html+=`<h3 style="margin-top:16px">Onde abastecer</h3>`;
+    if(s.out.length){html+=`<div class="tablewrap"><table><thead><tr><th>Posto sugerido</th><th class="r">km</th></tr></thead><tbody>`+
+      s.out.map(f=>`<tr><td><span class="dot" style="--c:var(--fuel)"></span>${esc(f.nome)}${f.brand&&f.brand!==f.nome?` <span style="color:var(--muted)">· ${esc(f.brand)}</span>`:""}${f.cidade?` <span style="color:var(--muted)">· ${esc(f.cidade)}</span>`:""}</td><td class="r">${n0(f.km)}</td></tr>`).join("")+`</tbody></table></div>`;}
+    html+=`<div class="note">${r.fuels.length} postos encontrados no OpenStreetMap perto da rota (a lista não inclui todos os postos que existem).</div>`;
+    s.gaps.forEach(g=>html+=`<div class="note warn">Entre o km ${n0(g.de)} e o km ${n0(g.ate)} (${n0(g.ate-g.de)} km) não achei postos no mapa. Pode haver postos sem cadastro no OpenStreetMap: na dúvida, abasteça antes.</div>`);
+    h.innerHTML=html;box.append(h);});
+  box.querySelectorAll("input[data-r]").forEach(inp=>inp.addEventListener("input",()=>{rotas[+inp.dataset.r].tolls[+inp.dataset.t].preco=dec(inp.value);calc();}));
+}
+
+/* ================= MAPA ================= */
+let map=null,layers={},view="ambas";
+function initMap(){
+  if(!window.L){$("map").innerHTML='<div class="note" style="padding:16px">O mapa precisa de internet para carregar.</div>';return;}
+  map=L.map("map",{preferCanvas:true}).setView([-15.8,-50],4);
+  // Esri World Street Map (sem chave); reserva: OpenStreetMap França
+  const esri=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:'Mapa © <a href="https://www.esri.com">Esri</a>, HERE, Garmin, © OpenStreetMap'});
+  const reserva=L.tileLayer("https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png",{subdomains:"abc",maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · OSM France'});
+  let erros=0;esri.on("tileerror",()=>{if(++erros===4){map.removeLayer(esri);reserva.addTo(map);}});
+  esri.addTo(map);
+}
+let baseAtual=null;
+function usarGoogle(key,silencioso){
+  if(!map||!key)return;
+  status("stGoogle","Carregando Google Maps…");
+  const fail=msg=>{status("stGoogle",msg,true);};
+  window.gm_authFailure=()=>fail("O Google recusou a chave. Confira se a Maps JavaScript API está ativada e se há conta de faturamento.");
+  const carregaMutant=()=>{const sc=document.createElement("script");sc.src="https://unpkg.com/leaflet.gridlayer.googlemutant@0.14.1/dist/Leaflet.GoogleMutant.js";
+    sc.onload=()=>{try{map.eachLayer(l=>{if(l instanceof L.TileLayer)map.removeLayer(l);});const g=L.gridLayer.googleMutant({type:"roadmap",maxZoom:20}).addTo(map);g.bringToBack();baseAtual=g;status("stGoogle","Google Maps ativo.",false,true);}catch(e){fail("Não consegui ativar o Google Maps.");}};
+    sc.onerror=()=>fail("Não consegui baixar o componente do Google. Verifique a internet.");document.head.append(sc);};
+  if(window.google?.maps)return carregaMutant();
+  window.__gmReady=carregaMutant;
+  const s=document.createElement("script");s.async=true;s.src="https://maps.googleapis.com/maps/api/js?key="+encodeURIComponent(key)+"&loading=async&callback=__gmReady";
+  s.onerror=()=>fail("Não consegui carregar o Google Maps. Verifique a internet.");document.head.append(s);
+}
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+function drawMap(){
+  if(!map)return;Object.values(layers).forEach(l=>map.removeLayer(l));layers={};
+  const all=L.featureGroup();
+  rotas.forEach(r=>{
+    if(view!=="ambas"&&view!==r.tipo)return;const sem=r.tipo==="sem_pedagio";const g=L.featureGroup();
+    L.polyline(r.coords,{color:"#fff",weight:8,opacity:.8}).addTo(g);
+    L.polyline(r.coords,{color:css(sem?"--amber":"--road"),weight:5,dashArray:sem?"10 8":null}).addTo(g).bindTooltip(sem?"Sem pedágio":"Com pedágio",{sticky:true});
+    const sug=sugeridos(r).out;
+    r.fuels.forEach(f=>{const s=sug.includes(f);L.circleMarker([f.lat,f.lon],{radius:s?7:4,color:"#fff",weight:s?2:1,fillColor:css("--fuel"),fillOpacity:s?1:.55})
+      .bindPopup(`<b>${esc(f.nome)}</b>${f.brand&&f.brand!==f.nome?"<br>"+esc(f.brand):""}${f.cidade?"<br>"+esc(f.cidade):""}<br>km ${n0(f.km)} da origem${s?"<br><i>Posto sugerido</i>":""}`).addTo(g);});
+    r.tolls.forEach(t=>L.marker([t.lat,t.lon],{icon:L.divIcon({className:"tollIcon",html:"$",iconSize:[20,20]})}).bindPopup(`<b>Pedágio ${esc(t.nome)}</b>${t.op?"<br>"+esc(t.op):""}<br>km ${n0(t.km)} · ${brl(t.preco)}${t.fonte==="oficial"?" (oficial)":""}${t.tag?"<br>Com tag: "+brl(t.tag):""}`).addTo(g));
+    g.addTo(map);layers[r.tipo]=g;g.eachLayer(l=>all.addLayer(l));});
+  [[origem,"A"],[destino,"B"]].forEach(([o,l])=>{if(!o)return;const m=L.marker([o.lat,o.lon],{icon:L.divIcon({className:"abIcon",html:l,iconSize:[26,26]})}).bindPopup(esc(o.full||o.nome)).addTo(map);layers["p"+l]=m;all.addLayer(m);});
+  if(all.getLayers().length)map.fitBounds(all.getBounds(),{padding:[30,30]});
+}
+function renderTabs(){const t=$("mapTabs");t.textContent="";[["ambas","Ambas as rotas"],["com_pedagio","Com pedágio"],["sem_pedagio","Sem pedágio"]].forEach(([k,l])=>{const b=document.createElement("button");b.type="button";b.className="chip"+(view===k?" on":"");b.textContent=l;b.onclick=()=>{view=k;renderTabs();drawMap();};t.append(b);});}
+function renderLinks(){const L2=$("links");L2.textContent="";if(!origem)return;
+  rotas.forEach(r=>{const pts=simplify(r.coords,r.cum,r.km/7).slice(1,-1).slice(0,8).map(c=>c[0].toFixed(4)+","+c[1].toFixed(4)).join("|");
+    const a=document.createElement("a");a.target="_blank";a.rel="noopener";
+    a.href="https://www.google.com/maps/dir/?api=1&travelmode=driving&origin="+encodeURIComponent(origem.lat+","+origem.lon)+"&destination="+encodeURIComponent(destino.lat+","+destino.lon)+"&waypoints="+encodeURIComponent(pts);
+    a.textContent="Abrir rota "+(r.tipo==="sem_pedagio"?"sem":"com")+" pedágio no Google Maps ↗";L2.append(a);});}
+
+async function tracar(){
+  const o=$("origem").value.trim(),d=$("destino").value.trim();if(!o||!d){status("stRota","Preencha origem e destino.",true);return;}
+  store.set("origem",o);store.set("destino",d);
+  const b=$("btnRota");b.disabled=true;
+  try{
+    status("stRota","Localizando cidades…");origem=await geocode(o);destino=await geocode(d);
+    status("stRota","Calculando rota com pedágio…");const r1=await valhalla(origem,destino,false);
+    status("stRota","Calculando rota sem pedágio…");let r2=null;try{r2=await valhalla(origem,destino,true);}catch(_){}
+    rotas=[r1];if(r2&&(Math.abs(r2.km-r1.km)>1||r1.hasToll))rotas.push(r2);
+    calc();drawMap();renderLinks();
+    let aviso="";
+    for(const r of rotas){const nomeR=r.tipo==="sem_pedagio"?"rota sem pedágio":"rota com pedágio";
+      status("stRota",`Localizando pedágios (${nomeR})…`);
+      if(r.hasToll){try{await pedagiosDaRota(r);}catch(e){aviso="Não consegui localizar os pedágios agora; tente de novo em 1 minuto.";}}else r.tolls=[];
+      status("stRota",`Procurando postos (${nomeR})…`);
+      try{await postosDaRota(r);}catch(e){aviso=(aviso?aviso+" ":"")+"O serviço de postos (Photon) não respondeu agora; rota e pedágios estão certos. Tente de novo mais tarde para ver os postos.";}
+    }
+    if(aviso)status("stRota",aviso,true);
+    calc();renderParadas();drawMap();
+    if(!$("stRota").classList.contains("err"))status("stRota","Rotas prontas.",false,true);
+  }catch(e){status("stRota",e?.msg||(e?.name==="AbortError"?"O serviço de rotas demorou demais. Tente de novo.":"Não consegui calcular a rota. Verifique a internet e tente de novo."),true);}
+  finally{b.disabled=false;}
+}
+
+/* ================= CLAUDE (opcional) ================= */
+const keyIn=$("apikey");keyIn.value=store.get("apikey")||"";keyIn.addEventListener("input",()=>store.set("apikey",keyIn.value.trim()));
+async function claudeJSON(prompt){
+  const key=keyIn.value.trim();if(!key)throw {msg:"Cole sua chave da API no campo acima."};
+  let r;try{r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+    body:JSON.stringify({model:"claude-sonnet-5-5",max_tokens:4000,messages:[{role:"user",content:prompt}]})});}catch(_){throw {msg:"Sem conexão com a API da Anthropic."};}
+  if(r.status===401)throw {msg:"A chave foi recusada. Confira se copiou inteira."};
+  if(r.status===429)throw {msg:"Muitas consultas seguidas. Espere um minuto."};
+  if(!r.ok)throw {msg:"A API respondeu com erro "+r.status+"."};
+  const j=await r.json();const t=(j.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("");
+  const a=t.search(/[\[{]/),b=Math.max(t.lastIndexOf("}"),t.lastIndexOf("]"));
+  try{return JSON.parse(t.slice(a,b+1));}catch(_){throw {msg:"Resposta em formato inesperado. Tente de novo."};}
+}
+$("btnFicha").onclick=async()=>{
+  if(!car){status("stClaude","Escolha o carro na tabela FIPE primeiro.",true);return;}
+  const b=$("btnFicha");b.disabled=true;status("stClaude","Consultando ficha e relatos… (até 1 minuto)");
+  try{const r=await claudeJSON(`Você é especialista no mercado automotivo brasileiro. Veículo (tabela FIPE): "${car.nome}", ano/modelo ${car.ano}, combustível ${car.combustivelFipe}.
+Responda SOMENTE com JSON válido, em português do Brasil:
+{"motor":"","potencia":"","torque":"","cambio":"","tracao":"","peso_kg":0,"tanque_l":0,"porta_malas_l":0,
+"inmetro":{"gasolina":{"cidade":0,"estrada":0}},"donos":{"gasolina":{"cidade":0,"estrada":0,"estrada_min":0,"estrada_max":0}},
+"relatos":["3 a 5 frases resumindo o que donos costumam relatar sobre consumo em estrada e uso em viagem; sem nomes nem citações inventadas"],"observacoes":"","confianca":"alta|media|baixa"}
+Em "inmetro" e "donos" use só os combustíveis que o veículo aceita (gasolina, etanol, diesel). Consumo em km/l. Números como números; null se não souber. Se o modelo for anterior ao programa do Inmetro, deixe "inmetro" vazio.`);
+    car.claude=r;if(r.tanque_l)$("tanque").value=n0(r.tanque_l);consumoFonte="donos";renderChips(true);renderFicha();calc();if(rotas.length)renderParadas();status("stClaude","Ficha carregada.",false,true);
+  }catch(e){status("stClaude",e.msg||"Falhou. Tente de novo.",true);}finally{b.disabled=false;}
+};
+$("btnPrecos").onclick=async()=>{
+  const lista=[];rotas.forEach((r,ri)=>r.tolls.forEach((t,ti)=>t.fonte!=="oficial"&&lista.push({id:ri+"-"+ti,rodovias_praca:t.rodovia,via:t.op,km_desde_origem:Math.round(t.km),lat:+t.lat.toFixed(4),lon:+t.lon.toFixed(4),rodovias:r.rodovias.join(", ")})));
+  if(!lista.length){status("stClaude",rotas.some(r=>r.tolls.length)?"Todas as praças já têm tarifa oficial.":"Trace uma rota com pedágios primeiro.",!rotas.some(r=>r.tolls.length));return;}
+  const b=$("btnPrecos");b.disabled=true;status("stClaude","Estimando preço de "+lista.length+" praças…");
+  try{const r=await claudeJSON(`Estas são praças de pedágio no Brasil (posição do OpenStreetMap, em ordem de quilometragem; o campo "rodovias" é a rodovia da praça), num trajeto de ${origem.nome} a ${destino.nome}. Para cada uma, informe a tarifa mais recente que você conhece para carro de passeio (categoria 1), em reais, por passagem. Pórticos free flow também contam.
+Responda SOMENTE com JSON: [{"id":"...","valor":0.0,"praca":"nome correto da praça se souber"}]
+${JSON.stringify(lista)}`);
+    (Array.isArray(r)?r:[]).forEach(x=>{const[ri,ti]=String(x.id).split("-").map(Number);const t=rotas[ri]?.tolls[ti];if(t&&+x.valor>0){t.preco=+x.valor;t.fonte="claude";if(x.praca)t.nome=x.praca;}});
+    renderParadas();calc();drawMap();status("stClaude","Preços estimados. Confira na tabela.",false,true);
+  }catch(e){status("stClaude",e.msg||"Falhou. Tente de novo.",true);}finally{b.disabled=false;}
+};
+function renderFicha(){
+  const c=car?.claude;$("fichaCard").hidden=!c;if(!c)return;
+  const s=[["Motor",c.motor],["Potência",c.potencia],["Torque",c.torque],["Câmbio",c.cambio],["Tração",c.tracao],["Peso",c.peso_kg?n0(c.peso_kg)+" kg":""],["Tanque",c.tanque_l?c.tanque_l+" L":""],["Porta-malas",c.porta_malas_l?c.porta_malas_l+" L":""]].filter(x=>x[1]);
+  const fuels=["gasolina","etanol","diesel"].filter(k=>c.inmetro?.[k]||c.donos?.[k]);const fx=v=>v?n1(v):"–";
+  let h=`<div style="font-family:var(--display);font-size:22px;font-weight:700;margin-bottom:8px">${esc(car.nome)} ${esc(car.ano)}</div><div class="spec">${s.map(x=>`<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join("")}</div>`;
+  if(fuels.length){h+=`<h3>Consumo (km/l)</h3><div class="tablewrap"><table><thead><tr><th>Combustível</th><th class="r">Inmetro cidade</th><th class="r">Inmetro estrada</th><th class="r">Donos cidade</th><th class="r">Donos estrada</th></tr></thead><tbody>`;
+    fuels.forEach(k=>{const i=c.inmetro?.[k]||{},d=c.donos?.[k]||{};h+=`<tr><td style="text-transform:capitalize">${k}</td><td class="r">${fx(i.cidade)}</td><td class="r">${fx(i.estrada)}</td><td class="r">${fx(d.cidade)}</td><td class="r"><b>${fx(d.estrada)}</b>${d.estrada_min&&d.estrada_max?` <span style="color:var(--muted)">(${n1(d.estrada_min)}–${n1(d.estrada_max)})</span>`:""}</td></tr>`;});h+=`</tbody></table></div>`;}
+  if(c.relatos?.length)h+=`<h3>O que os donos relatam</h3><ul class="list">${c.relatos.map(r=>`<li>${esc(r)}</li>`).join("")}</ul>`;
+  if(c.observacoes)h+=`<div class="note">${esc(c.observacoes)}${c.confianca?" · Confiança: "+esc(c.confianca):""}</div>`;
+  $("ficha").innerHTML=h;
+}
+
+/* ================= LIGAÇÕES ================= */
+function status(id,t,err,ok){const s=$(id);s.textContent=t;s.className="status"+(err?" err":ok?" ok":"");}
+$("marca").addEventListener("change",loadModelos);
+$("buscaModelo").addEventListener("input",filtraModelos);
+$("modelo").addEventListener("change",loadAnos);
+$("ano").addEventListener("change",loadVeiculo);
+$("btnRota").addEventListener("click",tracar);
+["origem","destino"].forEach(id=>$(id).addEventListener("keydown",e=>{if(e.key==="Enter")tracar();}));
+["preco","consumo","pessoas","extras","carregado","idaVolta","tanque"].forEach(id=>$(id).addEventListener("input",()=>{if(id==="consumo"){consumoFonte="manual";renderChips();}store.set(id,$(id).type==="checkbox"?($(id).checked?"1":"0"):$(id).value);calc();if(rotas.length&&(id==="tanque"||id==="consumo")){renderParadas();drawMap();}}));
+$("combustivel").addEventListener("change",()=>{renderChips(true);calc();});
+$("tarifa").addEventListener("input",()=>{const v=dec($("tarifa").value);rotas.forEach(r=>r.tolls.forEach(t=>{if(t.fonte==="padrao")t.preco=v;}));renderParadas();calc();});
+["preco","pessoas","extras","tanque","origem","destino"].forEach(id=>{const v=store.get(id);if(v!=null&&v!=="")$(id).value=v;});
+["carregado","idaVolta"].forEach(id=>{const v=store.get(id);if(v!=null)$(id).checked=v==="1";});
+initMap();
+$("gkey").value=store.get("gkey")||"";
+$("btnGoogle").onclick=()=>{const k=$("gkey").value.trim();if(!k){status("stGoogle","Cole a chave do Google primeiro.",true);return;}store.set("gkey",k);if(window.google?.maps){status("stGoogle","Para trocar de chave, recarregue a página.");return;}usarGoogle(k);};
+if(store.get("gkey"))usarGoogle(store.get("gkey"),true);
+renderTabs();renderChips();calc();loadMarcas();tracar();
+})();
+</script>
+</body>
+</html>
