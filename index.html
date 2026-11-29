@@ -108,6 +108,44 @@ ul.list{margin:0;padding-left:18px} ul.list li{margin:4px 0;max-width:75ch}
 .warn{color:var(--fuel);font-weight:600}
 footer{font-size:12px;color:var(--muted);margin-top:18px;max-width:95ch}
 .leaflet-popup-content{font-family:var(--body);font-size:13px}
+
+/* ---- Sugestões de cidade ---- */
+.ac{position:relative}
+.sugs{position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:2000;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);overflow:hidden;max-height:320px;overflow-y:auto}
+.sugs button{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;text-align:left;background:transparent;color:var(--fg);border:0;border-bottom:1px solid var(--line);border-radius:0;padding:11px 12px;font-weight:500}
+.sugs button:last-child{border-bottom:0}
+.sugs button.on,.sugs button:hover{background:var(--bg)}
+.sugs .uf{font-size:12px;color:var(--muted);white-space:nowrap}
+.sugs .vazio{padding:11px 12px;font-size:14px;color:var(--muted)}
+/* ---- Barra de abas (só no celular) ---- */
+nav.tabbar{display:none}
+@media (max-width:760px){
+  body{padding:0 0 calc(70px + env(safe-area-inset-bottom,0px));font-size:16px}
+  header.sign{position:sticky;top:0;z-index:1500;border-radius:0;outline:none;margin:0;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 12px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+  header.sign h1{font-size:24px}
+  header.sign p{display:none}
+  .grid{padding:14px 12px 0;gap:14px}
+  .col{gap:14px}
+  .card{border:0;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:18px 16px}
+  input,select{font-size:16px;min-height:48px;border-radius:12px;padding:10px 12px}
+  td input{min-height:40px;font-size:16px}
+  select[size]{min-height:0}
+  button{min-height:48px;border-radius:12px;font-size:16px}
+  #btnRota{width:100%}
+  .chip{min-height:34px;font-size:14px;padding:6px 12px}
+  .check{font-size:15px;min-height:36px}
+  .check input{width:22px;height:22px;min-height:0}
+  body.app [data-tab]:not(.ativo){display:none!important}
+  body.app .col:not(:has(.ativo)){display:none}
+  #map{height:calc(100dvh - 300px);min-height:340px}
+  nav.tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:1500;background:var(--panel);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -2px 10px rgba(0,0,0,.08)}
+  nav.tabbar button{display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:0;color:var(--muted);padding:4px 0;min-height:52px;font-size:11px;font-weight:600;border-radius:10px}
+  nav.tabbar button svg{width:24px;height:24px}
+  nav.tabbar button.on{color:var(--road)}
+  nav.tabbar button.on svg{transform:translateY(-1px)}
+  .proximo{display:block;width:100%;margin-top:12px}
+}
+@media (min-width:761px){.proximo{display:none}}
 </style>
 </head>
 <body>
@@ -119,7 +157,7 @@ footer{font-size:12px;color:var(--muted);margin-top:18px;max-width:95ch}
 
 <div class="grid">
 <div class="col">
-  <section class="card">
+  <section class="card" data-tab="carro">
     <h2><span class="km">1</span> Seu carro <span class="note" style="margin:0;font-family:var(--body);font-size:12px">tabela FIPE</span></h2>
     <div class="stack">
       <div class="field"><label for="marca">Marca</label><select id="marca"><option value="">Carregando marcas…</option></select></div>
@@ -128,21 +166,22 @@ footer{font-size:12px;color:var(--muted);margin-top:18px;max-width:95ch}
       <div class="field"><label for="ano">Ano e combustível</label><select id="ano"><option value="">Escolha o modelo</option></select></div>
       <div class="status" id="stCarro"></div>
       <div class="carbox" id="carBox" hidden></div>
+      <button type="button" class="ghost proximo" data-ir="viagem">Próximo: viagem →</button>
     </div>
   </section>
 
-  <section class="card">
+  <section class="card" data-tab="viagem">
     <h2><span class="km">2</span> Viagem</h2>
     <div class="stack">
-      <div class="field"><label for="origem">Saindo de</label><input id="origem" value="São Paulo, SP"></div>
-      <div class="field"><label for="destino">Indo para</label><input id="destino" value="Curitiba, PR"></div>
+      <div class="field ac"><label for="origem">Saindo de</label><input id="origem" value="São Paulo, SP" autocomplete="off" placeholder="digite a cidade, ex.: rio" role="combobox" aria-autocomplete="list" aria-expanded="false"><div class="sugs" id="sug_origem" role="listbox" hidden></div></div>
+      <div class="field ac"><label for="destino">Indo para</label><input id="destino" value="Curitiba, PR" autocomplete="off" placeholder="digite a cidade, ex.: curi" role="combobox" aria-autocomplete="list" aria-expanded="false"><div class="sugs" id="sug_destino" role="listbox" hidden></div></div>
       <label class="check"><input type="checkbox" id="idaVolta" checked> Ida e volta</label>
       <button id="btnRota">Traçar rotas</button>
       <div class="status" id="stRota"></div>
     </div>
   </section>
 
-  <section class="card">
+  <section class="card" data-tab="conta">
     <h2><span class="km">3</span> Conta</h2>
     <div class="stack">
       <div class="row">
@@ -165,7 +204,7 @@ footer{font-size:12px;color:var(--muted);margin-top:18px;max-width:95ch}
     </div>
   </section>
 
-  <section class="card">
+  <section class="card" data-tab="conta">
     <h2>Claude <span class="badge">opcional</span></h2>
     <div class="stack">
       <div class="note" style="margin:0">Com uma chave da API da Anthropic (console.anthropic.com) o Claude completa a ficha técnica, traz relatos de consumo de donos e estima o preço de cada pedágio. A chave fica salva só neste navegador.</div>
@@ -180,13 +219,13 @@ footer{font-size:12px;color:var(--muted);margin-top:18px;max-width:95ch}
 </div>
 
 <div class="col">
-  <section class="card">
+  <section class="card" data-tab="custo">
     <h2>Quanto vai custar</h2>
     <div class="routes" id="routes"><div class="note">Clique em <b>Traçar rotas</b> para calcular.</div></div>
     <div class="diff" id="diff" hidden></div>
   </section>
 
-  <section class="card">
+  <section class="card" data-tab="mapa">
     <h2>Mapa da rota</h2>
     <div class="tabs" id="mapTabs"></div>
     <div id="map"></div>
@@ -207,17 +246,17 @@ footer{font-size:12px;color:var(--muted);margin-top:18px;max-width:95ch}
     </details>
   </section>
 
-  <section class="card">
+  <section class="card" data-tab="mapa">
     <h2>Pedágios e paradas</h2>
     <div id="paradas"><div class="note">Aparece depois de traçar as rotas.</div></div>
   </section>
 
-  <section class="card" id="fichaCard" hidden>
+  <section class="card" id="fichaCard" data-tab="carro" hidden>
     <h2>Ficha técnica</h2>
     <div id="ficha"></div>
   </section>
 
-  <section class="card">
+  <section class="card" data-tab="custo">
     <h2>Dicas para a viagem</h2>
     <ul class="list" id="dicas">
       <li>Na semana do Natal as saídas das capitais lotam entre os dias 22 e 24. Sair de madrugada costuma poupar horas.</li>
@@ -355,6 +394,7 @@ function separaUF(q){
   return {cidade:q.trim(),estado:null};
 }
 async function geocode(q){
+  if(escolhidas[q])return escolhidas[q];
   const {cidade,estado}=separaUF(q);
   // 1) Open-Meteo (cidades do Brasil, sem chave)
   try{const r=await getJSON("https://geocoding-api.open-meteo.com/v1/search?count=100&language=pt&countryCode=BR&name="+encodeURIComponent(cidade),{},20000);
@@ -557,6 +597,7 @@ async function tracar(){
     status("stRota","Calculando rota sem pedágio…");let r2=null;try{r2=await valhalla(origem,destino,true);}catch(_){}
     rotas=[r1];if(r2&&(Math.abs(r2.km-r1.km)>1||r1.hasToll))rotas.push(r2);
     calc();drawMap();renderLinks();
+    if(celular.matches)irPara("custo");
     let aviso="";
     for(const r of rotas){const nomeR=r.tipo==="sem_pedagio"?"rota sem pedágio":"rota com pedágio";
       status("stRota",`Localizando pedágios (${nomeR})…`);
@@ -621,6 +662,60 @@ function renderFicha(){
 
 /* ================= LIGAÇÕES ================= */
 function status(id,t,err,ok){const s=$(id);s.textContent=t;s.className="status"+(err?" err":ok?" ok":"");}
+
+/* ================= SUGESTÕES DE CIDADE (Open-Meteo, sem chave) ================= */
+const escolhidas={};
+const SIGLA=Object.fromEntries(Object.entries(UFS).map(([k,v])=>[norm(v),k]));
+async function buscaCidades(q){
+  const {cidade,estado}=separaUF(q);if(norm(cidade).length<2)return [];
+  const r=await getJSON("https://geocoding-api.open-meteo.com/v1/search?count=40&language=pt&countryCode=BR&name="+encodeURIComponent(cidade),{},10000);
+  let c=(r.results||[]).filter(x=>/^PPL/.test(x.feature_code||"")&&x.admin1);
+  if(estado)c=c.filter(x=>norm(x.admin1)===norm(estado));
+  const peso=x=>(x.population||0)+(/^PPL(A|C)$/.test(x.feature_code||"")?5e7:/^PPLA[234]$/.test(x.feature_code||"")?2e5:0)+(norm(x.name)===norm(cidade)?1e6:0);
+  c.sort((a,b)=>peso(b)-peso(a));
+  const vistos=new Set(),out=[];
+  for(const x of c){const uf=SIGLA[norm(x.admin1)]||x.admin1;const k=norm(x.name)+"|"+uf;if(vistos.has(k))continue;vistos.add(k);
+    out.push({rotulo:`${x.name}, ${uf}`,nome:x.name,estado:x.admin1,lat:x.latitude,lon:x.longitude,pop:x.population});if(out.length>=8)break;}
+  return out;
+}
+function autocompleta(id){
+  const inp=$(id),box=$("sug_"+id);let itens=[],sel=-1,timer=null,seq=0;
+  const fecha=()=>{box.hidden=true;inp.setAttribute("aria-expanded","false");sel=-1;};
+  const marca=()=>[...box.querySelectorAll("button")].forEach((b,i)=>b.classList.toggle("on",i===sel));
+  const escolhe=i=>{const c=itens[i];if(!c)return;inp.value=c.rotulo;escolhidas[c.rotulo]={nome:c.rotulo,lat:c.lat,lon:c.lon,full:`${c.nome}, ${c.estado}`};store.set(id,c.rotulo);fecha();};
+  const mostra=()=>{box.textContent="";
+    if(!itens.length){const d=document.createElement("div");d.className="vazio";d.textContent="Nenhuma cidade encontrada";box.append(d);}
+    itens.forEach((c,i)=>{const b=document.createElement("button");b.type="button";b.setAttribute("role","option");
+      const n=document.createElement("span");n.textContent=c.nome;const u=document.createElement("span");u.className="uf";
+      u.textContent=c.estado+(c.pop?` · ${c.pop>=1e6?(c.pop/1e6).toFixed(1).replace(".",",")+" mi":Math.round(c.pop/1e3)+" mil"} hab.`:"");
+      b.append(n,u);b.addEventListener("pointerdown",e=>e.preventDefault());b.addEventListener("click",()=>escolhe(i));box.append(b);});
+    box.hidden=false;inp.setAttribute("aria-expanded","true");marca();};
+  inp.addEventListener("input",()=>{clearTimeout(timer);const q=inp.value;if(norm(q).length<2){fecha();return;}
+    timer=setTimeout(async()=>{const my=++seq;try{const r=await buscaCidades(q);if(my!==seq||document.activeElement!==inp)return;itens=r;sel=r.length?0:-1;mostra();}catch(_){if(my===seq)fecha();}},220);});
+  inp.addEventListener("keydown",e=>{if(box.hidden)return;
+    if(e.key==="ArrowDown"){e.preventDefault();sel=Math.min(itens.length-1,sel+1);marca();}
+    else if(e.key==="ArrowUp"){e.preventDefault();sel=Math.max(0,sel-1);marca();}
+    else if(e.key==="Enter"&&sel>=0){e.preventDefault();e.stopImmediatePropagation();escolhe(sel);}
+    else if(e.key==="Escape")fecha();});
+  inp.addEventListener("blur",()=>setTimeout(fecha,150));
+  inp.addEventListener("focus",()=>{if(inp.value&&!escolhidas[inp.value])inp.select?.();});
+}
+["origem","destino"].forEach(autocompleta);
+
+/* ================= MODO APP NO CELULAR ================= */
+const celular=matchMedia("(max-width:760px)");
+let abaAtual=store.get("aba")||"carro";
+function irPara(aba,rolar=true){
+  abaAtual=aba;store.set("aba",aba);
+  document.querySelectorAll("[data-tab]").forEach(s=>s.classList.toggle("ativo",s.dataset.tab===aba));
+  document.querySelectorAll("nav.tabbar button").forEach(b=>b.classList.toggle("on",b.dataset.ir===aba));
+  if(rolar&&celular.matches)scrollTo({top:0,behavior:"instant"});
+  if(aba==="mapa"&&map)setTimeout(()=>map.invalidateSize(),60);
+}
+function modoApp(){document.body.classList.toggle("app",celular.matches);irPara(abaAtual,false);if(map)setTimeout(()=>map.invalidateSize(),60);}
+document.querySelectorAll("[data-ir]").forEach(b=>b.addEventListener("click",()=>irPara(b.dataset.ir)));
+celular.addEventListener("change",modoApp);modoApp();
+
 $("marca").addEventListener("change",loadModelos);
 $("buscaModelo").addEventListener("input",filtraModelos);
 $("modelo").addEventListener("change",loadAnos);
@@ -639,5 +734,6 @@ if(store.get("gkey"))usarGoogle(store.get("gkey"),true);
 renderTabs();renderChips();calc();loadMarcas();tracar();
 })();
 </script>
+<nav class="tabbar" aria-label="Seções"><button type="button" data-ir="carro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg>Carro</button><button type="button" data-ir="viagem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Viagem</button><button type="button" data-ir="conta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg>Conta</button><button type="button" data-ir="custo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5V8M12 16v1.5"/></svg>Custo</button><button type="button" data-ir="mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Mapa</button></nav>
 </body>
 </html>
