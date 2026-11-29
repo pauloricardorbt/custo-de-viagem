@@ -272,6 +272,7 @@ nav.tabbar{display:none}
 <footer>Dados: tabela FIPE (parallelum.com.br), rotas Valhalla e cidades Open-Meteo e OpenStreetMap, pedágios (Valhalla) e postos (Photon) do OpenStreetMap, mapa Esri e OpenStreetMap. O consumo sem o Claude é uma estimativa pelo motor do carro. Tarifas oficiais embutidas: Motiva Pantanal (BR-163/MS, tabela 2026). Nas demais praças o valor é estimado: confira e edite na tabela. Serviços públicos e gratuitos podem ficar lentos em horários de pico.</footer>
 </div>
 
+<nav class="tabbar" aria-label="Seções"><button type="button" data-ir="carro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg>Carro</button><button type="button" data-ir="viagem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Viagem</button><button type="button" data-ir="conta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg>Conta</button><button type="button" data-ir="custo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5V8M12 16v1.5"/></svg>Custo</button><button type="button" data-ir="mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Mapa</button></nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 (function(){
@@ -713,7 +714,7 @@ function irPara(aba,rolar=true){
   if(aba==="mapa"&&map)setTimeout(()=>map.invalidateSize(),60);
 }
 function modoApp(){document.body.classList.toggle("app",celular.matches);irPara(abaAtual,false);if(map)setTimeout(()=>map.invalidateSize(),60);}
-document.querySelectorAll("[data-ir]").forEach(b=>b.addEventListener("click",()=>irPara(b.dataset.ir)));
+document.addEventListener("click",e=>{const b=e.target.closest?.("[data-ir]");if(b){e.preventDefault();irPara(b.dataset.ir);}});
 celular.addEventListener("change",modoApp);modoApp();
 
 $("marca").addEventListener("change",loadModelos);
@@ -734,6 +735,5 @@ if(store.get("gkey"))usarGoogle(store.get("gkey"),true);
 renderTabs();renderChips();calc();loadMarcas();tracar();
 })();
 </script>
-<nav class="tabbar" aria-label="Seções"><button type="button" data-ir="carro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg>Carro</button><button type="button" data-ir="viagem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Viagem</button><button type="button" data-ir="conta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg>Conta</button><button type="button" data-ir="custo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5V8M12 16v1.5"/></svg>Custo</button><button type="button" data-ir="mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Mapa</button></nav>
 </body>
 </html>
